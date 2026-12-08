@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "./client";
-import type { Booking, ShowDetail, Theatre, TheatreShows } from "./types";
+import type { AdminShow, Booking, ShowDetail, Theatre, TheatreShows } from "./types";
 
 /** How often an open seat map re-checks which seats others have taken. */
 export const SEAT_MAP_POLL_MS = 5000;
@@ -95,5 +95,49 @@ export function useCancelBooking() {
       client.invalidateQueries({ queryKey: ["shows"] });
       client.invalidateQueries({ queryKey: ["theatres"] });
     },
+  });
+}
+
+// ---- Admin ----------------------------------------------------------------------
+
+export function useAdminShows(theatreId: number | null) {
+  return useQuery({
+    queryKey: ["admin", "shows", theatreId],
+    queryFn: () => api<AdminShow[]>(`/admin/shows${theatreId ? `?theatre=${theatreId}` : ""}`),
+    refetchInterval: 15_000,
+  });
+}
+
+export interface NewShow {
+  theatreId: number;
+  movieTitle: string;
+  /** Local IST wall-clock time without offset, e.g. "2026-12-20T18:30"; the API reads it as IST. */
+  startsAt: string;
+  durationMinutes: number;
+}
+
+function invalidateShows(client: ReturnType<typeof useQueryClient>) {
+  client.invalidateQueries({ queryKey: ["admin"] });
+  client.invalidateQueries({ queryKey: ["theatres"] });
+  client.invalidateQueries({ queryKey: ["shows"] });
+}
+
+export function useCreateShow() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (show: NewShow) =>
+      api<AdminShow>(`/admin/theatres/${show.theatreId}/shows`, {
+        method: "POST",
+        body: { movie_title: show.movieTitle, starts_at: show.startsAt, duration_minutes: show.durationMinutes },
+      }),
+    onSuccess: () => invalidateShows(client),
+  });
+}
+
+export function useDeleteShow() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (showId: number) => api<void>(`/admin/shows/${showId}`, { method: "DELETE" }),
+    onSettled: () => invalidateShows(client),
   });
 }

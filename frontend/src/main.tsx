@@ -7,6 +7,7 @@ import { ApiError } from "./api/client";
 import { Layout } from "./components/Layout";
 import { ToastProvider } from "./components/Toast";
 import "./index.css";
+import { AdminPage } from "./pages/AdminPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
 import { MyBookingsPage } from "./pages/MyBookingsPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
@@ -33,6 +34,7 @@ const router = createBrowserRouter([
       { path: "/shows/:showId", element: <ShowPage /> },
       { path: "/checkout/:bookingId", element: <CheckoutPage /> },
       { path: "/bookings", element: <MyBookingsPage /> },
+      { path: "/admin", element: <AdminPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

@@ -208,9 +208,14 @@ def _overlap_message(clash: Show) -> str:
     start = timezone.localtime(clash.starts_at)
     end = timezone.localtime(clash.ends_at)
     return (
-        f"This screen already has '{clash.movie_title}' from "
-        f"{start:%d %b %H:%M} to {end:%H:%M}. Pick a time that does not overlap."
+        f"This screen already has '{clash.movie_title}' on {start.day} {start:%b} from "
+        f"{_clock(start)} to {_clock(end)}. Pick a time that does not overlap."
     )
+
+
+def _clock(moment) -> str:
+    """6:00 PM, matching how the app shows times."""
+    return f"{moment:%I:%M %p}".lstrip("0")
 
 
 def delete_show(show_id: int) -> None:
