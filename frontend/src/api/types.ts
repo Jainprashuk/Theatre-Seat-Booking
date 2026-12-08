@@ -68,6 +68,8 @@ export interface Booking {
   };
   seats: string[];
   hold_expires_at: string | null;
+  /** Seconds left on the hold by the server's clock; null unless HELD. */
+  hold_seconds_left: number | null;
   created_at: string;
   confirmed_at: string | null;
   cancelled_at: string | null;

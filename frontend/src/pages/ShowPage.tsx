@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 
-import { useShow } from "../api/queries";
+import { ApiError } from "../api/client";
+import { useHoldSeats, useShow } from "../api/queries";
 import type { Seat } from "../api/types";
+import { DetailsDialog } from "../components/DetailsDialog";
 import { SeatLegend, SeatMap } from "../components/SeatMap";
 import { ErrorState, Spinner } from "../components/States";
 import { useToast } from "../components/Toast";
+import { saveCustomer, type Customer } from "../lib/customer";
 import { formatDuration, formatLongDay, formatTime } from "../lib/format";
 
 /** Same cap as the API (MAX_SEATS_PER_BOOKING); the server enforces it too. */
@@ -15,7 +18,11 @@ export function ShowPage() {
   const showId = Number(useParams().showId);
   const show = useShow(showId);
   const toast = useToast();
+  const navigate = useNavigate();
+  const hold = useHoldSeats();
   const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const notified = useRef<Set<number>>(new Set());
 
   // Every poll: if someone else took a seat we had selected, drop it and say so.
@@ -58,6 +65,37 @@ export function ShowPage() {
     });
   }
 
+  function startHold(customer: Customer) {
+    saveCustomer(customer);
+    setDialogError(null);
+    hold.mutate(
+      { showId, seatIds: [...selected], ...customer },
+      {
+        onSuccess: (booking) => {
+          setSelected(new Set());
+          navigate(`/checkout/${booking.id}`);
+        },
+        onError: (error) => {
+          if (!(error instanceof ApiError)) return setDialogError("Something went wrong. Please try again.");
+          if (error.code === "SEATS_UNAVAILABLE") {
+            // Someone beat us to some seats: drop only those, keep the rest selected.
+            const lostLabels = new Set((error.details.seats as string[] | undefined) ?? []);
+            const lost = data.seats.filter((s) => lostLabels.has(s.label));
+            lost.forEach((s) => notified.current.add(s.id));
+            setSelected((current) => new Set([...current].filter((id) => !lost.some((s) => s.id === id))));
+            setDialogOpen(false);
+            toast(error.message, "error");
+          } else if (error.code === "SHOW_STARTED") {
+            setDialogOpen(false);
+            toast(error.message, "error");
+          } else {
+            setDialogError(error.message);
+          }
+        },
+      },
+    );
+  }
+
   return (
     <section className="pb-28">
       <Link to={`/theatres/${data.theatre.id}`} className="text-sm text-stone-400 hover:text-white">
@@ -92,14 +130,34 @@ export function ShowPage() {
       </div>
       <p className="mt-3 text-center text-xs text-stone-500">Seat availability refreshes every few seconds.</p>
 
-      <SelectionBar seats={selectedSeats} onClear={() => setSelected(new Set())} />
+      <SelectionBar
+        seats={selectedSeats}
+        onClear={() => setSelected(new Set())}
+        onContinue={() => {
+          setDialogError(null);
+          setDialogOpen(true);
+        }}
+      />
+
+      {dialogOpen && selectedSeats.length > 0 && (
+        <DetailsDialog
+          seatLabels={sortedLabels(selectedSeats)}
+          busy={hold.isPending}
+          error={dialogError}
+          onSubmit={startHold}
+          onClose={() => setDialogOpen(false)}
+        />
+      )}
     </section>
   );
 }
 
-function SelectionBar({ seats, onClear }: { seats: Seat[]; onClear: () => void }) {
+const sortedLabels = (seats: Seat[]) =>
+  [...seats].sort((a, b) => a.row.localeCompare(b.row) || a.number - b.number).map((s) => s.label);
+
+function SelectionBar({ seats, onClear, onContinue }: { seats: Seat[]; onClear: () => void; onContinue: () => void }) {
   if (seats.length === 0) return null;
-  const labels = [...seats].sort((a, b) => a.row.localeCompare(b.row) || a.number - b.number).map((s) => s.label);
+  const labels = sortedLabels(seats);
   return (
     <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-800 bg-stone-950/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4">
@@ -109,9 +167,17 @@ function SelectionBar({ seats, onClear }: { seats: Seat[]; onClear: () => void }
           </p>
           <p className="truncate font-semibold">{labels.join(", ")}</p>
         </div>
-        <button onClick={onClear} className="shrink-0 text-sm text-stone-400 hover:text-white">
-          Clear
-        </button>
+        <div className="flex shrink-0 items-center gap-4">
+          <button onClick={onClear} className="text-sm text-stone-400 hover:text-white">
+            Clear
+          </button>
+          <button
+            onClick={onContinue}
+            className="rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-semibold text-stone-950 shadow-lg shadow-brand-500/20 hover:bg-brand-400"
+          >
+            Continue
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -44,6 +44,7 @@ def test_full_flow_status_codes(api, show, seat):
     assert created.status_code == 201
     booking = created.json()
     assert booking["seats"] == ["A1", "A2"]
+    assert 295 <= booking["hold_seconds_left"] <= 300
 
     assert post_hold(api, show, [seat("A2").id]).status_code == 409
     assert api.post(f"/api/bookings/{booking['id']}/confirm").status_code == 200
@@ -51,6 +52,7 @@ def test_full_flow_status_codes(api, show, seat):
     cancelled = api.post(f"/api/bookings/{booking['id']}/cancel", {"phone": PHONE}, format="json")
     assert cancelled.status_code == 200
     assert cancelled.json()["status"] == "CANCELLED"
+    assert cancelled.json()["hold_seconds_left"] is None
 
 
 @pytest.mark.parametrize(

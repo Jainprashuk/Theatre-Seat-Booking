@@ -119,6 +119,7 @@ class BookingSerializer(serializers.ModelSerializer):
     seats = serializers.SerializerMethodField()
     status = serializers.SerializerMethodField()
     can_cancel = serializers.SerializerMethodField()
+    hold_seconds_left = serializers.SerializerMethodField()
 
     class Meta:
         model = Booking
@@ -130,6 +131,7 @@ class BookingSerializer(serializers.ModelSerializer):
             "show",
             "seats",
             "hold_expires_at",
+            "hold_seconds_left",
             "created_at",
             "confirmed_at",
             "cancelled_at",
@@ -148,6 +150,12 @@ class BookingSerializer(serializers.ModelSerializer):
     def get_seats(self, booking) -> list[str]:
         seats = sorted((bs.seat for bs in booking.booking_seats.all()), key=lambda s: (s.row_label, s.number))
         return [s.label for s in seats]
+
+    def get_hold_seconds_left(self, booking) -> int | None:
+        """Countdown measured on the server's clock, so a wrong clock on the user's device does not matter."""
+        if booking.status != Booking.Status.HELD:
+            return None
+        return max(0, int((booking.hold_expires_at - self._now()).total_seconds()))
 
     def get_can_cancel(self, booking) -> bool:
         return self.get_status(booking) == Booking.Status.CONFIRMED and booking.show.starts_at > self._now()

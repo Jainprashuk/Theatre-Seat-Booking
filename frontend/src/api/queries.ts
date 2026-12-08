@@ -1,7 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "./client";
-import type { ShowDetail, Theatre, TheatreShows } from "./types";
+import type { Booking, ShowDetail, Theatre, TheatreShows } from "./types";
 
 /** How often an open seat map re-checks which seats others have taken. */
 export const SEAT_MAP_POLL_MS = 5000;
@@ -10,6 +10,7 @@ export const keys = {
   theatres: ["theatres"] as const,
   theatreShows: (theatreId: number) => ["theatres", theatreId, "shows"] as const,
   show: (showId: number) => ["shows", showId] as const,
+  booking: (bookingId: string) => ["bookings", bookingId] as const,
 };
 
 export function useTheatres() {
@@ -32,3 +33,46 @@ export function useShow(showId: number) {
     refetchOnWindowFocus: true,
   });
 }
+
+export function useBooking(bookingId: string) {
+  return useQuery({ queryKey: keys.booking(bookingId), queryFn: () => api<Booking>(`/bookings/${bookingId}`) });
+}
+
+// ---- Mutations ------------------------------------------------------------------
+
+export interface HoldInput {
+  showId: number;
+  seatIds: number[];
+  name: string;
+  phone: string;
+}
+
+export function useHoldSeats() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ showId, seatIds, name, phone }: HoldInput) =>
+      api<Booking>(`/shows/${showId}/holds`, {
+        method: "POST",
+        body: { seat_ids: seatIds, customer_name: name, phone },
+      }),
+    onSuccess: (booking) => client.setQueryData(keys.booking(booking.id), booking),
+    // Win or lose, the seat map has changed.
+    onSettled: (_data, _error, input) => client.invalidateQueries({ queryKey: keys.show(input.showId) }),
+  });
+}
+
+/** confirm returns the updated booking; release returns nothing (204). */
+function useBookingAction(action: "confirm" | "release") {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (bookingId: string) => api<Booking | undefined>(`/bookings/${bookingId}/${action}`, { method: "POST" }),
+    onSettled: (_data, _error, bookingId) => {
+      client.invalidateQueries({ queryKey: keys.booking(bookingId) });
+      client.invalidateQueries({ queryKey: ["shows"] });
+      client.invalidateQueries({ queryKey: ["theatres"] });
+    },
+  });
+}
+
+export const useConfirmBooking = () => useBookingAction("confirm");
+export const useReleaseHold = () => useBookingAction("release");
