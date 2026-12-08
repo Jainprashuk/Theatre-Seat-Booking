@@ -9,8 +9,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # Install dependencies first so code changes do not invalidate this layer.
-COPY requirements.txt .
-RUN pip install -r requirements.txt
+# Test tools are included so `docker compose exec backend pytest` works.
+COPY requirements.txt requirements-dev.txt ./
+RUN pip install -r requirements-dev.txt
 
 COPY . .
 RUN chmod +x entrypoint.sh \
