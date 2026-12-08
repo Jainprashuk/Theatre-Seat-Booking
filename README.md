@@ -6,6 +6,8 @@ Stack: Django 5.2 + Django REST Framework, PostgreSQL 16, React 19 + TypeScript 
 
 Design choices, assumptions, edge cases and known gaps are in [DECISIONS.md](DECISIONS.md).
 
+**Demo video (3–4 min):** https://drive.google.com/file/d/1lQB3TDVRUPullvdt_O02r7wwiBuXqy9u/view?usp=sharing
+
 ## Run it
 
 You need Docker with Compose v2. No `.env` file is needed: every setting has a default in `docker-compose.yml` (listed in [.env.example](.env.example)).
