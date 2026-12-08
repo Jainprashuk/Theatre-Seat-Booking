@@ -5,7 +5,7 @@ row exists whose booking is CONFIRMED, or HELD with an unexpired hold.
 Expired holds count as free here even before anything marks them EXPIRED,
 so the seat map is never wrong because a cleanup has not run yet.
 """
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.utils import timezone
 
 from .models import Booking, BookingSeat, Show
@@ -36,4 +36,26 @@ def shows_with_occupancy(queryset, now=None):
     return queryset.annotate(
         total_seats=Count("theatre__seats", distinct=True),
         occupied_seats=Count("booking_seats", filter=occupying_q(now, "booking_seats__"), distinct=True),
+    )
+
+
+def shows_with_admin_stats(queryset, now=None):
+    """Annotate shows with booked (confirmed) and held seat counts for the admin list."""
+    now = now or timezone.now()
+    active = Q(booking_seats__is_active=True)
+    return queryset.annotate(
+        total_seats=Count("theatre__seats", distinct=True),
+        booked_seats=Count(
+            "booking_seats",
+            filter=active & Q(booking_seats__booking__status=Booking.Status.CONFIRMED),
+            distinct=True,
+        ),
+        held_seats=Count(
+            "booking_seats",
+            filter=active
+            & Q(booking_seats__booking__status=Booking.Status.HELD, booking_seats__booking__hold_expires_at__gt=now),
+            distinct=True,
+        ),
+        # Any booking at all, even cancelled, blocks deleting the show.
+        has_bookings=Exists(Booking.objects.filter(show=OuterRef("pk"))),
     )

@@ -8,12 +8,14 @@ from rest_framework.views import APIView
 from . import services
 from .errors import ApiError
 from .models import Booking, Show, Theatre
-from .queries import seat_statuses, shows_with_occupancy
+from .queries import seat_statuses, shows_with_admin_stats, shows_with_occupancy
 from .serializers import (
+    AdminShowSerializer,
     BookingSerializer,
     CancelRequestSerializer,
     HoldRequestSerializer,
     PhoneQuerySerializer,
+    ShowCreateSerializer,
     ShowSerializer,
     TheatreBriefSerializer,
     TheatreSerializer,
@@ -155,3 +157,36 @@ class CancelView(APIView):
         data.is_valid(raise_exception=True)
         booking = services.cancel_booking(booking_id, data.validated_data["phone"])
         return _booking_response(booking.id)
+
+
+# ---- Admin (open page: login is out of scope) ---------------------------------
+
+class AdminShowListView(APIView):
+    """GET /api/admin/shows?theatre=<id> -> upcoming shows with booked/held counts."""
+
+    def get(self, request):
+        shows = Show.objects.select_related("theatre").filter(starts_at__gt=timezone.now())
+        theatre_id = request.query_params.get("theatre")
+        if theatre_id:
+            if not theatre_id.isdigit():
+                raise ApiError(400, "INVALID_THEATRE", "Theatre must be a number.")
+            shows = shows.filter(theatre_id=int(theatre_id))
+        shows = shows_with_admin_stats(shows).order_by("starts_at")
+        return Response(AdminShowSerializer(shows, many=True).data)
+
+
+class AdminTheatreShowsView(APIView):
+    """POST /api/admin/theatres/<id>/shows -> create a show."""
+
+    def post(self, request, theatre_id: int):
+        data = ShowCreateSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        show = services.create_show(theatre_id, **data.validated_data)
+        show = shows_with_admin_stats(Show.objects.select_related("theatre").filter(pk=show.pk)).get()
+        return Response(AdminShowSerializer(show).data, status=201)
+
+
+class AdminShowDetailView(APIView):
+    def delete(self, request, show_id: int):
+        services.delete_show(show_id)
+        return Response(status=204)

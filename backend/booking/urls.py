@@ -12,4 +12,7 @@ urlpatterns = [
     path("bookings/<uuid:booking_id>/confirm", views.ConfirmView.as_view()),
     path("bookings/<uuid:booking_id>/release", views.ReleaseView.as_view()),
     path("bookings/<uuid:booking_id>/cancel", views.CancelView.as_view()),
+    path("admin/shows", views.AdminShowListView.as_view()),
+    path("admin/shows/<int:show_id>", views.AdminShowDetailView.as_view()),
+    path("admin/theatres/<int:theatre_id>/shows", views.AdminTheatreShowsView.as_view()),
 ]

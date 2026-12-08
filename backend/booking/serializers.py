@@ -151,3 +151,49 @@ class BookingSerializer(serializers.ModelSerializer):
 
     def get_can_cancel(self, booking) -> bool:
         return self.get_status(booking) == Booking.Status.CONFIRMED and booking.show.starts_at > self._now()
+
+
+# ---- Admin --------------------------------------------------------------------
+
+class ShowCreateSerializer(serializers.Serializer):
+    movie_title = serializers.CharField(
+        max_length=200,
+        error_messages={"blank": "Enter the movie name.", "required": "Enter the movie name."},
+    )
+    # A time without an offset ("2026-12-20T18:30") is read as Indian time.
+    starts_at = serializers.DateTimeField(
+        error_messages={"invalid": "Enter a valid date and time.", "required": "Enter the start date and time."},
+    )
+    duration_minutes = serializers.IntegerField(
+        min_value=30,
+        max_value=300,
+        error_messages={
+            "min_value": "Duration must be at least 30 minutes.",
+            "max_value": "Duration must be at most 300 minutes.",
+            "invalid": "Duration must be a whole number of minutes.",
+            "required": "Enter the duration in minutes.",
+        },
+    )
+
+
+class AdminShowSerializer(serializers.ModelSerializer):
+    theatre = TheatreBriefSerializer()
+    total_seats = serializers.IntegerField(read_only=True)
+    booked_seats = serializers.IntegerField(read_only=True)
+    held_seats = serializers.IntegerField(read_only=True)
+    has_bookings = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = Show
+        fields = [
+            "id",
+            "movie_title",
+            "starts_at",
+            "ends_at",
+            "duration_minutes",
+            "theatre",
+            "total_seats",
+            "booked_seats",
+            "held_seats",
+            "has_bookings",
+        ]

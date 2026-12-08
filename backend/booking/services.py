@@ -21,7 +21,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from .errors import ApiError
-from .models import Booking, BookingSeat, Seat, Show
+from .models import Booking, BookingSeat, Seat, Show, Theatre
 from .queries import occupying_q
 
 
@@ -174,3 +174,51 @@ def cancel_booking(booking_id: UUID, phone: str) -> Booking:
 
         _end_booking(booking, Booking.Status.CANCELLED, now)
         return booking
+
+
+# ---- Admin --------------------------------------------------------------------
+
+def create_show(theatre_id: int, movie_title: str, starts_at, duration_minutes: int) -> Show:
+    theatre = Theatre.objects.filter(pk=theatre_id).first()
+    if theatre is None:
+        raise ApiError(404, "NOT_FOUND", "Theatre not found.")
+    if starts_at <= timezone.now():
+        raise ApiError(422, "SHOW_IN_PAST", "A show must start in the future.")
+
+    ends_at = starts_at + timedelta(minutes=duration_minutes)
+    clash = (
+        Show.objects.filter(theatre=theatre, starts_at__lt=ends_at, ends_at__gt=starts_at)
+        .order_by("starts_at")
+        .first()
+    )
+    if clash:
+        raise ApiError(409, "SHOW_OVERLAP", _overlap_message(clash), {"conflicting_show_id": clash.id})
+
+    try:
+        with transaction.atomic():
+            return Show.objects.create(
+                theatre=theatre, movie_title=movie_title, starts_at=starts_at, duration_minutes=duration_minutes
+            )
+    except IntegrityError:
+        # Two admins saving overlapping shows at the same moment: the exclusion constraint decides.
+        raise ApiError(409, "SHOW_OVERLAP", "Another show was just scheduled at this time on this screen.")
+
+
+def _overlap_message(clash: Show) -> str:
+    start = timezone.localtime(clash.starts_at)
+    end = timezone.localtime(clash.ends_at)
+    return (
+        f"This screen already has '{clash.movie_title}' from "
+        f"{start:%d %b %H:%M} to {end:%H:%M}. Pick a time that does not overlap."
+    )
+
+
+def delete_show(show_id: int) -> None:
+    """Only shows nobody has booked or held can be deleted; history is never thrown away."""
+    with transaction.atomic():
+        show = Show.objects.select_for_update().filter(pk=show_id).first()
+        if show is None:
+            raise ApiError(404, "NOT_FOUND", "Show not found.")
+        if show.bookings.exists():
+            raise ApiError(409, "SHOW_HAS_BOOKINGS", "This show has bookings, so it cannot be deleted.")
+        show.delete()
