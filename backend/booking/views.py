@@ -5,10 +5,19 @@ from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from . import services
 from .errors import ApiError
-from .models import Show, Theatre
+from .models import Booking, Show, Theatre
 from .queries import seat_statuses, shows_with_occupancy
-from .serializers import ShowSerializer, TheatreBriefSerializer, TheatreSerializer
+from .serializers import (
+    BookingSerializer,
+    CancelRequestSerializer,
+    HoldRequestSerializer,
+    PhoneQuerySerializer,
+    ShowSerializer,
+    TheatreBriefSerializer,
+    TheatreSerializer,
+)
 
 
 def get_or_404(queryset, label: str, **lookup):
@@ -80,3 +89,69 @@ class ShowDetailView(APIView):
                 "seats": seats,
             }
         )
+
+
+# ---- Booking flow -------------------------------------------------------------
+
+def _booking_queryset():
+    return Booking.objects.select_related("show__theatre").prefetch_related("booking_seats__seat")
+
+
+def _booking_response(booking_id, status=200):
+    booking = _booking_queryset().get(pk=booking_id)
+    return Response(BookingSerializer(booking).data, status=status)
+
+
+class HoldView(APIView):
+    """Hold seats for a few minutes while the user confirms."""
+
+    def post(self, request, show_id: int):
+        data = HoldRequestSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        booking = services.hold_seats(show_id, **data.validated_data)
+        return _booking_response(booking.id, status=201)
+
+
+class BookingLookupView(APIView):
+    """GET /api/bookings?phone=... -> that phone's bookings, newest first. Expired holds are left out."""
+
+    def get(self, request):
+        query = PhoneQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        now = timezone.now()
+        bookings = (
+            _booking_queryset()
+            .filter(phone=query.validated_data["phone"])
+            .exclude(status=Booking.Status.EXPIRED)
+            .exclude(status=Booking.Status.HELD, hold_expires_at__lte=now)
+            .order_by("-created_at")
+        )
+        return Response(BookingSerializer(bookings, many=True, context={"now": now}).data)
+
+
+class BookingDetailView(APIView):
+    """Checkout page reloads this to show the countdown and seats."""
+
+    def get(self, request, booking_id):
+        booking = get_or_404(_booking_queryset(), "Booking", pk=booking_id)
+        return Response(BookingSerializer(booking).data)
+
+
+class ConfirmView(APIView):
+    def post(self, request, booking_id):
+        booking = services.confirm_booking(booking_id)
+        return _booking_response(booking.id)
+
+
+class ReleaseView(APIView):
+    def post(self, request, booking_id):
+        services.release_hold(booking_id)
+        return Response(status=204)
+
+
+class CancelView(APIView):
+    def post(self, request, booking_id):
+        data = CancelRequestSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        booking = services.cancel_booking(booking_id, data.validated_data["phone"])
+        return _booking_response(booking.id)

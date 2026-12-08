@@ -31,7 +31,9 @@ def _first_message(data) -> str:
     if isinstance(data, dict):
         for field, value in data.items():
             message = _first_message(value)
-            if field in ("non_field_errors", "detail"):
+            # Our own messages read on their own ("Enter your name."); only DRF's
+            # generic ones ("This field is required.") need the field name.
+            if field in ("non_field_errors", "detail") or not message.startswith("This field"):
                 return message
             return f"{field.replace('_', ' ').capitalize()}: {message}"
     if isinstance(data, list) and data:
