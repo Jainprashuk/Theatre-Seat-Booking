@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { loadCustomer, type Customer } from "../lib/customer";
+import { isValidPhone, loadCustomer, type Customer } from "../lib/customer";
 
 interface Props {
   seatLabels: string[];
@@ -8,14 +8,6 @@ interface Props {
   error: string | null;
   onSubmit: (customer: Customer) => void;
   onClose: () => void;
-}
-
-/** Same rule as the API: 10 digits starting 6-9, after stripping +91 / 0 / spaces. */
-export function isValidPhone(raw: string) {
-  let digits = raw.replace(/\D/g, "");
-  if (digits.length === 12 && digits.startsWith("91")) digits = digits.slice(2);
-  else if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
-  return /^[6-9]\d{9}$/.test(digits);
 }
 
 /** Asks for name and phone before the hold starts, so the 5-minute timer is not spent typing. */

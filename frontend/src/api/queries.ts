@@ -76,3 +76,24 @@ function useBookingAction(action: "confirm" | "release") {
 
 export const useConfirmBooking = () => useBookingAction("confirm");
 export const useReleaseHold = () => useBookingAction("release");
+
+export function useBookingsByPhone(phone: string | null) {
+  return useQuery({
+    queryKey: ["bookings", "by-phone", phone],
+    queryFn: () => api<Booking[]>(`/bookings?phone=${encodeURIComponent(phone!)}`),
+    enabled: !!phone,
+  });
+}
+
+export function useCancelBooking() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ bookingId, phone }: { bookingId: string; phone: string }) =>
+      api<Booking>(`/bookings/${bookingId}/cancel`, { method: "POST", body: { phone } }),
+    onSettled: () => {
+      client.invalidateQueries({ queryKey: ["bookings"] });
+      client.invalidateQueries({ queryKey: ["shows"] });
+      client.invalidateQueries({ queryKey: ["theatres"] });
+    },
+  });
+}

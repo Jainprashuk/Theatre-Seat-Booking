@@ -8,6 +8,7 @@ import { Layout } from "./components/Layout";
 import { ToastProvider } from "./components/Toast";
 import "./index.css";
 import { CheckoutPage } from "./pages/CheckoutPage";
+import { MyBookingsPage } from "./pages/MyBookingsPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { ShowPage } from "./pages/ShowPage";
 import { TheatreShowsPage } from "./pages/TheatreShowsPage";
@@ -31,6 +32,7 @@ const router = createBrowserRouter([
       { path: "/theatres/:theatreId", element: <TheatreShowsPage /> },
       { path: "/shows/:showId", element: <ShowPage /> },
       { path: "/checkout/:bookingId", element: <CheckoutPage /> },
+      { path: "/bookings", element: <MyBookingsPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },
