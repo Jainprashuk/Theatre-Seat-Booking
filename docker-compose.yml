@@ -24,6 +24,8 @@ services:
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-only-insecure-key-change-me}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
       HOLD_MINUTES: ${HOLD_MINUTES:-5}
+      DJANGO_ADMIN_USER: ${DJANGO_ADMIN_USER:-admin}
+      DJANGO_ADMIN_PASSWORD: ${DJANGO_ADMIN_PASSWORD:-admin}
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:
