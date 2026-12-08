@@ -19,3 +19,12 @@
     @apply outline-2 outline-offset-2 outline-brand-400;
   }
 }
+
+/* Seats another user is holding: striped, to read as "not yours, maybe soon free". */
+.seat-held {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(120 53 15 / 0.35) 0 3px,
+    transparent 3px 6px
+  );
+}

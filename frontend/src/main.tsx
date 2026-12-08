@@ -5,8 +5,11 @@ import { createBrowserRouter, RouterProvider } from "react-router";
 
 import { ApiError } from "./api/client";
 import { Layout } from "./components/Layout";
+import { ToastProvider } from "./components/Toast";
 import "./index.css";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { ShowPage } from "./pages/ShowPage";
+import { TheatreShowsPage } from "./pages/TheatreShowsPage";
 import { TheatresPage } from "./pages/TheatresPage";
 
 const queryClient = new QueryClient({
@@ -24,6 +27,8 @@ const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { path: "/", element: <TheatresPage /> },
+      { path: "/theatres/:theatreId", element: <TheatreShowsPage /> },
+      { path: "/shows/:showId", element: <ShowPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },
@@ -32,7 +37,9 @@ const router = createBrowserRouter([
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
     </QueryClientProvider>
   </StrictMode>,
 );
