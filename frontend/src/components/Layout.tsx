@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from "react-router";
+import { NavLink, Outlet, ScrollRestoration } from "react-router";
 
 const navLink = ({ isActive }: { isActive: boolean }) =>
   `whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-medium transition sm:px-3 sm:text-sm ${
@@ -8,6 +8,8 @@ const navLink = ({ isActive }: { isActive: boolean }) =>
 export function Layout() {
   return (
     <div className="flex min-h-screen flex-col">
+      {/* New page starts at the top; Back returns to where you were. */}
+      <ScrollRestoration />
       <header className="sticky top-0 z-20 border-b border-stone-800/80 bg-stone-950/85 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
           <NavLink to="/" className="flex items-center gap-2 font-semibold tracking-tight">

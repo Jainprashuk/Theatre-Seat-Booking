@@ -5,13 +5,21 @@ import { useTheatreShows } from "../api/queries";
 import type { ShowSummary } from "../api/types";
 import { EmptyState, ErrorState, Spinner } from "../components/States";
 import { dateKey, formatDuration, formatLongDay, formatTime, relativeDay } from "../lib/format";
+import { useTitle } from "../lib/useTitle";
+import { NotFoundPage } from "./NotFoundPage";
 
 /** Below this share of free seats a show is "Filling fast". */
 const FILLING_FAST_SHARE = 0.25;
 
 export function TheatreShowsPage() {
   const theatreId = Number(useParams().theatreId);
+  if (!Number.isInteger(theatreId) || theatreId < 1) return <NotFoundPage />;
+  return <TheatreShows theatreId={theatreId} />;
+}
+
+function TheatreShows({ theatreId }: { theatreId: number }) {
   const shows = useTheatreShows(theatreId);
+  useTitle(shows.data?.theatre.name);
   const [params, setParams] = useSearchParams();
 
   // Group the upcoming shows by their IST calendar day.

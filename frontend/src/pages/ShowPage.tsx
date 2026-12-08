@@ -10,13 +10,21 @@ import { ErrorState, Spinner } from "../components/States";
 import { useToast } from "../components/Toast";
 import { saveCustomer, type Customer } from "../lib/customer";
 import { formatDuration, formatLongDay, formatTime } from "../lib/format";
+import { useTitle } from "../lib/useTitle";
+import { NotFoundPage } from "./NotFoundPage";
 
 /** Same cap as the API (MAX_SEATS_PER_BOOKING); the server enforces it too. */
 export const MAX_SEATS = 10;
 
 export function ShowPage() {
   const showId = Number(useParams().showId);
+  if (!Number.isInteger(showId) || showId < 1) return <NotFoundPage />;
+  return <ShowSeats showId={showId} />;
+}
+
+function ShowSeats({ showId }: { showId: number }) {
   const show = useShow(showId);
+  useTitle(show.data?.movie_title);
   const toast = useToast();
   const navigate = useNavigate();
   const hold = useHoldSeats();

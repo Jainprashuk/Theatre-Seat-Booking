@@ -2,9 +2,11 @@ import { Link } from "react-router";
 
 import { useTheatres } from "../api/queries";
 import { EmptyState, ErrorState, Spinner } from "../components/States";
+import { useTitle } from "../lib/useTitle";
 
 export function TheatresPage() {
   const theatres = useTheatres();
+  useTitle("Pick a theatre");
 
   return (
     <section>

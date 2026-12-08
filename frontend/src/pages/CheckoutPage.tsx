@@ -6,6 +6,7 @@ import { useBooking, useConfirmBooking, useReleaseHold } from "../api/queries";
 import type { Booking } from "../api/types";
 import { ErrorState, Spinner } from "../components/States";
 import { formatLongDay, formatTime } from "../lib/format";
+import { useTitle } from "../lib/useTitle";
 
 /**
  * Seconds left on the hold, ticking once a second; never below 0.
@@ -27,6 +28,7 @@ function useSecondsLeft(secondsAtFetch: number, fetchedAt: number) {
 export function CheckoutPage() {
   const bookingId = useParams().bookingId!;
   const booking = useBooking(bookingId);
+  useTitle(booking.data?.status === "CONFIRMED" ? "Booked" : "Checkout");
 
   if (booking.isPending) return <Spinner label="Loading your booking" />;
   if (booking.isError) return <ErrorState error={booking.error} onRetry={() => booking.refetch()} />;

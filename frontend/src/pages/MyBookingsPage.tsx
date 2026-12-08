@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, Spinner } from "../components/States";
 import { useToast } from "../components/Toast";
 import { isValidPhone, loadCustomer } from "../lib/customer";
 import { formatDay, formatLongDay, formatTime } from "../lib/format";
+import { useTitle } from "../lib/useTitle";
 
 export function MyBookingsPage() {
   const [params, setParams] = useSearchParams();
@@ -16,6 +17,7 @@ export function MyBookingsPage() {
   const [input, setInput] = useState(phone ?? loadCustomer().phone);
   const [inputError, setInputError] = useState<string | null>(null);
   const bookings = useBookingsByPhone(phone);
+  useTitle("My bookings");
 
   function search(e: FormEvent) {
     e.preventDefault();

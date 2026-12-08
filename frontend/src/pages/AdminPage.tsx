@@ -7,6 +7,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EmptyState, ErrorState, Spinner } from "../components/States";
 import { useToast } from "../components/Toast";
 import { dateKey, formatDay, formatDuration, formatTime } from "../lib/format";
+import { useTitle } from "../lib/useTitle";
 
 /**
  * Open admin page (login is out of scope for this assignment): schedule shows
@@ -15,6 +16,7 @@ import { dateKey, formatDay, formatDuration, formatTime } from "../lib/format";
 export function AdminPage() {
   const [theatreFilter, setTheatreFilter] = useState<number | null>(null);
   const [highlight, setHighlight] = useState<number | null>(null);
+  useTitle("Admin");
 
   return (
     <section>
